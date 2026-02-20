@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreightPulse — Call the Market</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #121518;
+    --card: #1a1e24;
+    --border: #2a2e35;
+    --green: #00e676;
+    --red: #ff3d57;
+    --yellow: #ffd600;
+    --cyan: #00b8d4;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --accent: #ff6b35;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Barlow Condensed', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* HEADER */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,12,15,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  .logo-text {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .logo-text span { color: var(--accent); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .cred-badge {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cred-badge .cred-val {
+    color: var(--yellow);
+    font-weight: 700;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 8px 20px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-primary:hover {
+    background: #ff8555;
+    transform: translateY(-1px);
+  }
+
+  /* TICKER */
+  .ticker-wrap {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+
+  .ticker-label {
+    background: var(--accent);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0 16px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    z-index: 1;
+  }
+
+  .ticker-track {
+    display: flex;
+    gap: 0;
+    animation: ticker 35s linear infinite;
+    white-space: nowrap;
+  }
+
+  .ticker-item {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-right: 1px solid var(--border);
+    height: 36px;
+  }
+
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .neutral { color: var(--cyan); }
+
+  @keyframes ticker {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* LAYOUT */
+  .main-layout {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 32px 24px;
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* SECTION HEADER */
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .section-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* PREDICTION CARDS */
+  .cards-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .pred-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .pred-card:hover {
+    border-color: #3a3e48;
+    transform: translateY(-2px);
+  }
+
+  .pred-card.hot { border-color: rgba(255,107,53,0.4); }
+  .pred-card.trending { border-color: rgba(0,230,118,0.3); }
+
+  .card-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .card-category {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .cat-tag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid;
+  }
+
+  .cat-rates { color: var(--cyan); border-color: rgba(0,184,212,0.3); background: rgba(0,184,212,0.08); }
+  .cat-capacity { color: var(--yellow); border-color: rgba(255,214,0,0.3); background: rgba(255,214,0,0.08); }
+  .cat-drivers { color: var(--green); border-color: rgba(0,230,118,0.3); background: rgba(0,230,118,0.08); }
+  .cat-brokers { color: var(--red); border-color: rgba(255,61,87,0.3); background: rgba(255,61,87,0.08); }
+  .cat-fuel { color: var(--accent); border-color: rgba(255,107,53,0.3); background: rgba(255,107,53,0.08); }
+
+  .hot-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    animation: pulse-text 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-text {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .deadline {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .deadline.soon { color: var(--red); }
+
+  .card-body {
+    padding: 16px 20px;
+  }
+
+  .pred-question {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.25;
+    margin-bottom: 4px;
+    letter-spacing: 0.01em;
+  }
+
+  .pred-subtitle {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    font-weight: 400;
+  }
+
+  /* VOTE BUTTONS */
+  .vote-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .vote-btn {
+    position: relative;
+    border: 1.5px solid;
+    border-radius: 8px;
+    padding: 12px 16px;
+    cursor: pointer;
+    background: transparent;
+    font-family: 'Barlow Condensed', sans-serif;
+    transition: all 0.15s;
+    overflow: hidden;
+    text-align: left;
+  }
+
+  .vote-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .vote-btn:hover::before { opacity: 1; }
+
+  .vote-yes {
+    border-color: rgba(0,230,118,0.4);
+    color: var(--green);
+  }
+  .vote-yes::before { background: rgba(0,230,118,0.08); }
+  .vote-yes:hover { border-color: var(--green); }
+  .vote-yes.selected {
+    border-color: var(--green);
+    background: rgba(0,230,118,0.12);
+  }
+
+  .vote-no {
+    border-color: rgba(255,61,87,0.4);
+    color: var(--red);
+  }
+  .vote-no::before { background: rgba(255,61,87,0.08); }
+  .vote-no:hover { border-color: var(--red); }
+  .vote-no.selected {
+    border-color: var(--red);
+    background: rgba(255,61,87,0.12);
+  }
+
+  .vote-label {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    display: block;
+    position: relative;
+    z-index: 1;
+  }
+
+  .vote-pct {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    display: block;
+    position: relative;
+    z-index: 1;
+  }
+
+  .vote-count {
+    font-size: 11px;
+    color: var(--muted);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* PROGRESS BAR */
+  .consensus-bar {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+
+  .consensus-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--green), var(--cyan));
+    transition: width 0.5s ease;
+  }
+
+  .card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .cred-stake {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .cred-stake span { color: var(--yellow); }
+
+  .social-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .social-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: color 0.15s;
+    padding: 4px;
+  }
+
+  .social-btn:hover { color: var(--text); }
+
+  /* MULTI-CHOICE CARDS */
+  .multi-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .multi-opt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .multi-opt:hover { border-color: #3a3e48; }
+  .multi-opt.selected { border-color: var(--cyan); background: rgba(0,184,212,0.06); }
+
+  .opt-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    background: rgba(255,255,255,0.03);
+    transition: width 0.4s ease;
+    border-radius: 8px;
+  }
+
+  .opt-text {
+    font-size: 15px;
+    font-weight: 600;
+    flex: 1;
+    position: relative;
+    z-index: 1;
+  }
+
+  .opt-pct {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    position: relative;
+    z-index: 1;
+  }
+
+  .opt-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--cyan);
+    transition: width 0.4s ease;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .sidebar-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .sidebar-card-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* LEADERBOARD */
+  .lb-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+    cursor: default;
+  }
+
+  .lb-row:last-child { border-bottom: none; }
+  .lb-row:hover { background: rgba(255,255,255,0.02); }
+
+  .lb-rank {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    width: 20px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .lb-rank.top { color: var(--yellow); font-weight: 700; }
+
+  .lb-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .lb-info { flex: 1; min-width: 0; }
+
+  .lb-name {
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lb-title {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .lb-cred {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--yellow);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .lb-streak {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  /* ACTIVITY FEED */
+  .feed-item {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .feed-item:last-child { border-bottom: none; }
+
+  .feed-name { color: var(--cyan); font-weight: 700; }
+  .feed-action { color: var(--muted); }
+  .feed-call { font-weight: 700; }
+  .feed-call.yes { color: var(--green); }
+  .feed-call.no { color: var(--red); }
+  .feed-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* STATS MINI */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+  }
+
+  .stat-cell {
+    background: var(--card);
+    padding: 14px 16px;
+  }
+
+  .stat-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    display: block;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    width: 480px;
+    max-width: 95vw;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .modal-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+    transition: color 0.15s;
+  }
+
+  .modal-close:hover { color: var(--text); }
+
+  .modal-body { padding: 24px; }
+
+  .stake-input-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .stake-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--yellow);
+    text-align: center;
+  }
+
+  .stake-input:focus { outline: none; border-color: var(--yellow); }
+
+  .stake-presets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .preset-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .preset-btn:hover { border-color: var(--yellow); color: var(--yellow); }
+
+  .call-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .call-yes-btn {
+    background: rgba(0,230,118,0.15);
+    border: 1.5px solid var(--green);
+    color: var(--green);
+    border-radius: 8px;
+    padding: 16px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .call-yes-btn:hover { background: rgba(0,230,118,0.25); }
+
+  .call-no-btn {
+    background: rgba(255,61,87,0.15);
+    border: 1.5px solid var(--red);
+    color: var(--red);
+    border-radius: 8px;
+    padding: 16px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .call-no-btn:hover { background: rgba(255,61,87,0.25); }
+
+  .disclaimer {
+    margin-top: 16px;
+    padding: 12px;
+    background: rgba(255,214,0,0.06);
+    border: 1px solid rgba(255,214,0,0.2);
+    border-radius: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background: var(--card);
+    border: 1px solid var(--green);
+    border-radius: 10px;
+    padding: 14px 20px;
+    font-size: 15px;
+    font-weight: 700;
+    z-index: 300;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.15s;
+  }
+
+  .tab.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* CONFETTI */
+  .confetti-particle {
+    position: fixed;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    animation: confetti-fall 1.5s ease-out forwards;
+    pointer-events: none;
+    z-index: 400;
+  }
+
+  @keyframes confetti-fall {
+    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(300px) rotate(720deg); opacity: 0; }
+  }
+
+  /* LIVE INDICATOR */
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    animation: live-pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes live-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0,230,118,0.4); }
+    50% { box-shadow: 0 0 0 5px rgba(0,230,118,0); }
+  }
+
+  @media (max-width: 768px) {
+    .main-layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🚛</div>
+    <div class="logo-text">Freight<span>Pulse</span></div>
+  </div>
+  <div class="header-right">
+    <div class="cred-badge">
+      🏆 <span>Freight Cred:</span> <span class="cred-val" id="userCred">1,250</span>
+    </div>
+    <button class="btn-primary" onclick="openModal()">+ Make a Call</button>
+  </div>
+</header>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker-label">🔴 LIVE</div>
+  <div style="overflow:hidden; flex:1;">
+    <div class="ticker-track" id="ticker">
+      <div class="ticker-item"><span class="neutral">DAT DRY VAN</span> $2.18/mi <span class="down">▼ -3.2%</span></div>
+      <div class="ticker-item"><span class="neutral">TENDER REJECT</span> 4.8% <span class="up">▲ +0.3%</span></div>
+      <div class="ticker-item"><span class="neutral">DIESEL</span> $3.89/gal <span class="up">▲ +$0.04</span></div>
+      <div class="ticker-item"><span class="neutral">OUTBOUND TENDER VOL</span> 12,847 <span class="up">▲ +2.1%</span></div>
+      <div class="ticker-item"><span class="neutral">REEFER SPOT</span> $2.54/mi <span class="down">▼ -1.8%</span></div>
+      <div class="ticker-item"><span class="neutral">FLATBED SPOT</span> $2.89/mi <span class="up">▲ +0.9%</span></div>
+      <div class="ticker-item">🔥 <span style="color:var(--accent)">63 Calls Active Right Now</span></div>
+      <div class="ticker-item"><span class="neutral">DAT DRY VAN</span> $2.18/mi <span class="down">▼ -3.2%</span></div>
+      <div class="ticker-item"><span class="neutral">TENDER REJECT</span> 4.8% <span class="up">▲ +0.3%</span></div>
+      <div class="ticker-item"><span class="neutral">DIESEL</span> $3.89/gal <span class="up">▲ +$0.04</span></div>
+      <div class="ticker-item"><span class="neutral">OUTBOUND TENDER VOL</span> 12,847 <span class="up">▲ +2.1%</span></div>
+      <div class="ticker-item"><span class="neutral">REEFER SPOT</span> $2.54/mi <span class="down">▼ -1.8%</span></div>
+      <div class="ticker-item"><span class="neutral">FLATBED SPOT</span> $2.89/mi <span class="up">▲ +0.9%</span></div>
+      <div class="ticker-item">🔥 <span style="color:var(--accent)">63 Calls Active Right Now</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main-layout">
+
+  <!-- LEFT COLUMN -->
+  <div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab(this, 'all')">All Calls</div>
+      <div class="tab" onclick="switchTab(this, 'rates')">Rates</div>
+      <div class="tab" onclick="switchTab(this, 'vibes')">Industry Vibes</div>
+      <div class="tab" onclick="switchTab(this, 'suggest')" style="color:var(--accent);">💡 Suggest</div>
+    </div>
+
+    <!-- LINKEDIN BANNER -->
+    <div style="background: linear-gradient(135deg, rgba(0,119,181,0.15), rgba(0,119,181,0.05)); border: 1px solid rgba(0,119,181,0.35); border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <div>
+        <div style="font-size:13px; font-weight:700; color:#0a90d4; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:3px;">🔗 LinkedIn Community</div>
+        <div style="font-size:14px; color:var(--muted); line-height:1.4;">The logistics internet is wilding. Drop your prediction idea in the comments on LinkedIn — best ones go live on FreightPulse.</div>
+      </div>
+      <button onclick="openSuggestModal()" style="background:#0077b5; color:white; border:none; border-radius:8px; padding:10px 18px; font-family:'Barlow Condensed',sans-serif; font-size:14px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; cursor:pointer; white-space:nowrap; flex-shrink:0;">Suggest a Call</button>
+    </div>
+
+    <div class="section-header">
+      <div class="section-title"><span class="live-dot"></span> &nbsp;Hot right now</div>
+      <div class="section-count">63 active</div>
+    </div>
+
+    <div class="cards-grid">
+
+      <!-- CARD 0 - Craig Fuller charity bet (ripped from LinkedIn) -->
+      <div class="pred-card hot" style="border-color: rgba(0,119,181,0.5);">
+        <div class="card-header">
+          <div class="card-category">
+            <span class="cat-tag cat-rates">Rates</span>
+            <span style="font-size:10px; color:#0a90d4; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; display:flex; align-items:center; gap:4px;">🔗 From LinkedIn</span>
+            <span class="hot-badge">🔥 VIRAL</span>
+          </div>
+          <div class="card-meta">
+            <span class="deadline soon">Closes: Mar 31</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="pred-question">Spot rates break $3.00/mile by March 31st? (SONAR NTI)</div>
+          <div class="pred-subtitle">Craig Fuller vs OTR Solutions CEO · $5k charity on the line · currently at $2.78/mi</div>
+          <div class="vote-row">
+            <button class="vote-btn vote-yes" onclick="vote(this, 'yes', 'card0')">
+              <span class="vote-label">🟢 Over $3.00</span>
+              <span class="vote-pct" id="card0-yes-pct">57%</span>
+              <span class="vote-count">3,241 callers</span>
+            </button>
+            <button class="vote-btn vote-no" onclick="vote(this, 'no', 'card0')">
+              <span class="vote-label">🔴 Under $3.00</span>
+              <span class="vote-pct" id="card0-no-pct">43%</span>
+              <span class="vote-count">2,444 callers</span>
+            </button>
+          </div>
+          <div class="consensus-bar">
+            <div class="consensus-fill" id="card0-bar" style="width: 57%"></div>
+          </div>
+          <div class="card-footer">
+            <div class="cred-stake" style="font-size:11px;">🔗 <a href="https://www.linkedin.com" target="_blank" style="color:var(--cyan); text-decoration:none;">See original post</a></div>
+            <div class="social-row">
+              <button class="social-btn" onclick="shareCard()">📤 Share</button>
+              <button class="social-btn">💬 412</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 1 - Freight Caviar magazine -->
+      <div class="pred-card hot">
+        <div class="card-header">
+          <div class="card-category">
+            <span class="cat-tag cat-brokers">Industry Vibes</span>
+            <span class="hot-badge">🔥 Fire</span>
+          </div>
+          <div class="card-meta">
+            <span class="deadline soon">Closes: 72h</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="pred-question">Will Freight Caviar's second magazine edition get lost in transit? 📦</div>
+          <div class="pred-subtitle">Peer-reviewed logistics irony · community consensus</div>
+          <div class="vote-row">
+            <button class="vote-btn vote-yes" onclick="vote(this, 'yes', 'card1')">
+              <span class="vote-label">🟢 Lost In Transit</span>
+              <span class="vote-pct" id="card1-yes-pct">71%</span>
+              <span class="vote-count">1,204 callers</span>
+            </button>
+            <button class="vote-btn vote-no" onclick="vote(this, 'no', 'card1')">
+              <span class="vote-label">🔴 Arrives On Time</span>
+              <span class="vote-pct" id="card1-no-pct">29%</span>
+              <span class="vote-count">492 callers</span>
+            </button>
+          </div>
+          <div class="consensus-bar">
+            <div class="consensus-fill" id="card1-bar" style="width: 71%"></div>
+          </div>
+          <div class="card-footer">
+            <div class="cred-stake">Avg stake: <span>150 Cred</span></div>
+            <div class="social-row">
+              <button class="social-btn" onclick="shareCard()">📤 Share</button>
+              <button class="social-btn">💬 88</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 2 - John Rodgers impressions -->
+      <div class="pred-card trending">
+        <div class="card-header">
+          <div class="card-category">
+            <span class="cat-tag cat-brokers">LinkedIn</span>
+          </div>
+          <div class="card-meta">
+            <span class="deadline">Closes: 30 days</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="pred-question">John Rodgers LinkedIn impressions — Over/Under 10,000,000 this month? 👀</div>
+          <div class="pred-subtitle">The algorithm doesn't miss · freight content king edition</div>
+          <div class="vote-row">
+            <button class="vote-btn vote-yes" onclick="vote(this, 'yes', 'card2')">
+              <span class="vote-label">🟢 OVER 10M</span>
+              <span class="vote-pct" id="card2-yes-pct">83%</span>
+              <span class="vote-count">2,109 callers</span>
+            </button>
+            <button class="vote-btn vote-no" onclick="vote(this, 'no', 'card2')">
+              <span class="vote-label">🔴 Under 10M</span>
+              <span class="vote-pct" id="card2-no-pct">17%</span>
+              <span class="vote-count">432 callers</span>
+            </button>
+          </div>
+          <div class="consensus-bar">
+            <div class="consensus-fill" id="card2-bar" style="width: 83%"></div>
+          </div>
+          <div class="card-footer">
+            <div class="cred-stake">Avg stake: <span>200 Cred</span></div>
+            <div class="social-row">
+              <button class="social-btn" onclick="shareCard()">📤 Share</button>
+              <button class="social-btn">💬 247</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 3 - DAT vs SONAR -->
+      <div class="pred-card">
+        <div class="card-header">
+          <div class="card-category">
+            <span class="cat-tag cat-rates">Rates</span>
+          </div>
+          <div class="card-meta">
+            <span class="deadline">Closes: 7 days</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="pred-question">Who is WORSE at predicting rates — DAT or SONAR? 🔮</div>
+          <div class="pred-subtitle">No analysts were harmed · settle this once and for all</div>
+          <div class="multi-options">
+            <div class="multi-opt" onclick="multiVote(this, 48)">
+              <div class="opt-fill" style="width:48%"></div>
+              <div class="opt-text">DAT — confidently wrong since 2019 📊</div>
+              <div class="opt-pct">48%</div>
+              <div class="opt-bar" style="width:48%"></div>
+            </div>
+            <div class="multi-opt" onclick="multiVote(this, 38)">
+              <div class="opt-fill" style="width:38%"></div>
+              <div class="opt-text">SONAR — beautiful dashboard, wrong number 🎯</div>
+              <div class="opt-pct">38%</div>
+              <div class="opt-bar" style="width:38%"></div>
+            </div>
+            <div class="multi-opt" onclick="multiVote(this, 14)">
+              <div class="opt-fill" style="width:14%"></div>
+              <div class="opt-text">Both — I use vibes 🤷</div>
+              <div class="opt-pct">14%</div>
+              <div class="opt-bar" style="width:14%"></div>
+            </div>
+          </div>
+          <div class="card-footer">
+            <div class="cred-stake">Total callers: <span>4,872</span></div>
+            <div class="social-row">
+              <button class="social-btn" onclick="shareCard()">📤 Share</button>
+              <button class="social-btn">💬 631</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 4 - Broker says -->
+      <div class="pred-card">
+        <div class="card-header">
+          <div class="card-category">
+            <span class="cat-tag cat-brokers">Brokers</span>
+          </div>
+          <div class="card-meta">
+            <span class="deadline">Closes: 5 days</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="pred-question">What will a broker say when you call about that load?</div>
+          <div class="pred-subtitle">Classic broker comms · peer reviewed field research</div>
+          <div class="multi-options">
+            <div class="multi-opt" onclick="multiVote(this, 38)">
+              <div class="opt-fill" style="width:38%"></div>
+              <div class="opt-text">"We already covered it 🙃"</div>
+              <div class="opt-pct">38%</div>
+              <div class="opt-bar" style="width:38%"></div>
+            </div>
+            <div class="multi-opt" onclick="multiVote(this, 27)">
+              <div class="opt-fill" style="width:27%"></div>
+              <div class="opt-text">"That's best we can do right now"</div>
+              <div class="opt-pct">27%</div>
+              <div class="opt-bar" style="width:27%"></div>
+            </div>
+            <div class="multi-opt" onclick="multiVote(this, 22)">
+              <div class="opt-fill" style="width:22%"></div>
+              <div class="opt-text">"Can you do it for $1.85?" 😂</div>
+              <div class="opt-pct">22%</div>
+              <div class="opt-bar" style="width:22%"></div>
+            </div>
+            <div class="multi-opt" onclick="multiVote(this, 13)">
+              <div class="opt-fill" style="width:13%"></div>
+              <div class="opt-text">"Goes to voicemail" 👻</div>
+              <div class="opt-pct">13%</div>
+              <div class="opt-bar" style="width:13%"></div>
+            </div>
+          </div>
+          <div class="card-footer">
+            <div class="cred-stake">Total callers: <span>2,341</span></div>
+            <div class="social-row">
+              <button class="social-btn" onclick="shareCard()">📤 Share</button>
+              <button class="social-btn">💬 187</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 5 - Diesel -->
+      <div class="pred-card">
+        <div class="card-header">
+          <div class="card-category">
+            <span class="cat-tag cat-fuel">Fuel</span>
+          </div>
+          <div class="card-meta">
+            <span class="deadline">Closes: 3 days</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="pred-question">Diesel stays under $4.00 through end of March?</div>
+          <div class="pred-subtitle">EIA weekly retail avg · national price</div>
+          <div class="vote-row">
+            <button class="vote-btn vote-yes" onclick="vote(this, 'yes', 'card5')">
+              <span class="vote-label">🟢 Under $4</span>
+              <span class="vote-pct" id="card5-yes-pct">44%</span>
+              <span class="vote-count">198 callers</span>
+            </button>
+            <button class="vote-btn vote-no" onclick="vote(this, 'no', 'card5')">
+              <span class="vote-label">🔴 Blows Up</span>
+              <span class="vote-pct" id="card5-no-pct">56%</span>
+              <span class="vote-count">252 callers</span>
+            </button>
+          </div>
+          <div class="consensus-bar">
+            <div class="consensus-fill" id="card5-bar" style="width: 44%; background: linear-gradient(90deg, var(--red), var(--accent));"></div>
+          </div>
+          <div class="card-footer">
+            <div class="cred-stake">Avg stake: <span>175 Cred</span></div>
+            <div class="social-row">
+              <button class="social-btn" onclick="shareCard()">📤 Share</button>
+              <button class="social-btn">💬 22</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMMUNITY SUBMITTED CARD (dynamic) -->
+      <div id="communityCardsArea"></div>
+
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <!-- PLATFORM STATS -->
+    <div class="sidebar-card">
+      <div class="stats-grid">
+        <div class="stat-cell">
+          <span class="stat-val" style="color:var(--cyan)">63</span>
+          <span class="stat-label">Live Calls</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-val">8.4K</span>
+          <span class="stat-label">Callers</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-val" style="color:var(--yellow)">2.1M</span>
+          <span class="stat-label">Cred Staked</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-val" style="color:var(--green)">71%</span>
+          <span class="stat-label">Resolved</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div class="sidebar-card">
+      <div class="sidebar-card-header">
+        🏆 Freight Oracle Board
+        <span style="color:var(--accent)">This Month</span>
+      </div>
+      <div class="lb-row">
+        <div class="lb-rank top">1</div>
+        <div class="lb-avatar" style="background:#2d2a00;">🤠</div>
+        <div class="lb-info">
+          <div class="lb-name">TexasTruckKing</div>
+          <div class="lb-title">O/O · Dallas TX</div>
+        </div>
+        <div>
+          <div class="lb-cred">48,200</div>
+          <div class="lb-streak" style="color:var(--accent)">🔥 12 streak</div>
+        </div>
+      </div>
+      <div class="lb-row">
+        <div class="lb-rank top">2</div>
+        <div class="lb-avatar" style="background:#002d1a;">📊</div>
+        <div class="lb-info">
+          <div class="lb-name">RateProphet_Al</div>
+          <div class="lb-title">Broker · Miami FL</div>
+        </div>
+        <div>
+          <div class="lb-cred">41,750</div>
+          <div class="lb-streak">9 streak</div>
+        </div>
+      </div>
+      <div class="lb-row">
+        <div class="lb-rank top">3</div>
+        <div class="lb-avatar" style="background:#2d0010;">💰</div>
+        <div class="lb-info">
+          <div class="lb-name">FreightNerd99</div>
+          <div class="lb-title">TMS Dev · Chicago IL</div>
+        </div>
+        <div>
+          <div class="lb-cred">38,100</div>
+          <div class="lb-streak">7 streak</div>
+        </div>
+      </div>
+      <div class="lb-row">
+        <div class="lb-rank">4</div>
+        <div class="lb-avatar" style="background:#1a1a2d;">🎯</div>
+        <div class="lb-info">
+          <div class="lb-name">DAT_Whisperer</div>
+          <div class="lb-title">Dispatcher · Atlanta GA</div>
+        </div>
+        <div>
+          <div class="lb-cred">29,450</div>
+          <div class="lb-streak">4 streak</div>
+        </div>
+      </div>
+      <div class="lb-row">
+        <div class="lb-rank">5</div>
+        <div class="lb-avatar" style="background:#2d1a00;">🚛</div>
+        <div class="lb-info">
+          <div class="lb-name">MilianMovesLoads</div>
+          <div class="lb-title">Fleet Owner · East Coast</div>
+        </div>
+        <div>
+          <div class="lb-cred">25,800</div>
+          <div class="lb-streak">6 streak</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVITY FEED -->
+    <div class="sidebar-card">
+      <div class="sidebar-card-header">
+        ⚡ Live Activity
+      </div>
+      <div class="feed-item">
+        <div><span class="feed-name">TexasTruckKing</span> <span class="feed-action">called</span> <span class="feed-call yes">Runs Up</span> on dry van spot 🔥</div>
+        <div class="feed-time">just now · 500 Cred staked</div>
+      </div>
+      <div class="feed-item">
+        <div><span class="feed-name">FreightNerd99</span> <span class="feed-action">called</span> <span class="feed-call no">Diesel Blows Up</span></div>
+        <div class="feed-time">2 min ago · 250 Cred</div>
+      </div>
+      <div class="feed-item">
+        <div><span class="feed-name">ChicagoBroker22</span> <span class="feed-action">went with</span> <span class="feed-call no">"Goes to voicemail"</span> 😂</div>
+        <div class="feed-time">5 min ago · 100 Cred</div>
+      </div>
+      <div class="feed-item">
+        <div><span class="feed-name">DAT_Whisperer</span> <span class="feed-action">won 🎯</span> +1,200 Cred on tender rejection call</div>
+        <div class="feed-time">12 min ago</div>
+      </div>
+      <div class="feed-item">
+        <div><span class="feed-name">ReeferQueen</span> <span class="feed-action">called</span> <span class="feed-call yes">Packed Out</span> on Laredo Petro</div>
+        <div class="feed-time">18 min ago · 150 Cred</div>
+      </div>
+    </div>
+
+    <!-- DISCLAIMER -->
+    <div style="padding: 12px; background: rgba(255,214,0,0.04); border: 1px solid rgba(255,214,0,0.15); border-radius: 10px; font-size: 11px; color: var(--muted); line-height: 1.6;">
+      ⚠️ <strong style="color:var(--yellow)">FreightPulse is 100% entertainment.</strong> No real money. Freight Cred™ is a virtual reputation score. All calls are peer opinions — not financial advice. Don't trade based on vibes (or do, we're not your TMS).
+    </div>
+
+  </div>
+</div>
+
+<!-- SUGGEST MODAL -->
+<div class="modal-overlay" id="suggestOverlay" onclick="closeSuggestModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">💡 Suggest a Call</div>
+      <button class="modal-close" onclick="document.getElementById('suggestOverlay').classList.remove('open')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:14px; color:var(--muted); margin-bottom:20px; line-height:1.5;">
+        Got a prediction the logistics internet needs to vote on? Drop it below. Funny, serious, or unhinged — all welcome. Best ones go live on FreightPulse and get shared on LinkedIn.
+      </div>
+
+      <div style="font-size:12px; color:var(--muted); margin-bottom:8px; letter-spacing:0.08em; text-transform:uppercase; font-weight:700;">Your LinkedIn Handle</div>
+      <input id="suggestHandle" placeholder="@yourhandle" style="width:100%; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:'Barlow Condensed',sans-serif; font-size:15px; color:var(--text); margin-bottom:16px;">
+
+      <div style="font-size:12px; color:var(--muted); margin-bottom:8px; letter-spacing:0.08em; text-transform:uppercase; font-weight:700;">Your Prediction Question</div>
+      <textarea id="suggestQuestion" placeholder='e.g. "Will Amazon Freight finally kill the spot market by Q3?" or "How many times will Craig Fuller post about rates this week?"' style="width:100%; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:'Barlow Condensed',sans-serif; font-size:15px; color:var(--text); height:100px; resize:vertical; margin-bottom:16px;"></textarea>
+
+      <div style="font-size:12px; color:var(--muted); margin-bottom:8px; letter-spacing:0.08em; text-transform:uppercase; font-weight:700;">Category</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:20px;">
+        <button class="preset-btn" onclick="selectCat(this,'Rates')">📊 Rates</button>
+        <button class="preset-btn" onclick="selectCat(this,'Brokers')">🤝 Brokers</button>
+        <button class="preset-btn" onclick="selectCat(this,'Drivers')">🚛 Drivers</button>
+        <button class="preset-btn" onclick="selectCat(this,'Fuel')">⛽ Fuel</button>
+        <button class="preset-btn" onclick="selectCat(this,'Vibes')">😂 Vibes</button>
+        <button class="preset-btn" onclick="selectCat(this,'LinkedIn')">🔗 LinkedIn</button>
+      </div>
+
+      <button onclick="submitSuggestion()" style="width:100%; background:#0077b5; color:white; border:none; border-radius:8px; padding:14px; font-family:'Barlow Condensed',sans-serif; font-size:17px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; cursor:pointer;">Submit My Call 🚛</button>
+
+      <div style="margin-top:12px; font-size:11px; color:var(--muted); text-align:center;">Best submissions get posted on FreightPulse + shouted out on LinkedIn. We'll tag you.</div>
+    </div>
+  </div>
+</div>
+
+<!-- STAKE MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">Make Your Call</div>
+      <button class="modal-close" onclick="closeModalBtn()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size: 16px; font-weight: 700; margin-bottom: 6px; line-height: 1.3;" id="modalQuestion">Dry van spot breaks $2.25/mi before Friday?</div>
+      <div style="font-size: 13px; color: var(--muted); margin-bottom: 20px;">Stake your Freight Cred — win more if you're right, lose some if you're wrong.</div>
+
+      <div style="font-size: 12px; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Stake Amount (Freight Cred)</div>
+      <div class="stake-input-row">
+        <input class="stake-input" type="number" id="stakeAmount" value="250" min="10" max="1250">
+      </div>
+
+      <div class="stake-presets">
+        <button class="preset-btn" onclick="setStake(50)">50</button>
+        <button class="preset-btn" onclick="setStake(100)">100</button>
+        <button class="preset-btn" onclick="setStake(250)">250</button>
+        <button class="preset-btn" onclick="setStake(500)">500</button>
+      </div>
+
+      <div style="font-size: 12px; color: var(--muted); margin-bottom: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Your Call</div>
+      <div class="call-buttons">
+        <button class="call-yes-btn" onclick="confirmCall('yes')">🟢 RUNS UP</button>
+        <button class="call-no-btn" onclick="confirmCall('no')">🔴 STAYS FLAT</button>
+      </div>
+
+      <div class="disclaimer">
+        🎮 FreightPulse Cred has zero monetary value. This is 100% for bragging rights and industry clout. Results verified by community consensus.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span>🎯</span>
+  <span id="toastMsg">Call locked in!</span>
+</div>
+
+<script>
+  let userCred = 1250;
+  let selectedCat = 'Vibes';
+  let communityCards = [];
+
+  function vote(btn, direction, cardId) {
+    const parent = btn.closest('.vote-row');
+    const btns = parent.querySelectorAll('.vote-btn');
+    btns.forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    const yes = direction === 'yes';
+    const yesPctEl = document.getElementById(cardId+'-yes-pct');
+    if(!yesPctEl) return;
+    const cur = parseInt(yesPctEl.textContent);
+    const newPct = yes ? Math.min(95, cur + Math.floor(Math.random()*5+1)) : Math.max(5, cur - Math.floor(Math.random()*5+1));
+    document.getElementById(cardId+'-yes-pct').textContent = newPct + '%';
+    document.getElementById(cardId+'-no-pct').textContent = (100-newPct) + '%';
+    const bar = document.getElementById(cardId+'-bar');
+    if(bar) bar.style.width = newPct + '%';
+    showToast('Call noted! 🎯 Stake Cred to make it official.');
+  }
+
+  function multiVote(el, pct) {
+    const parent = el.closest('.multi-options');
+    parent.querySelectorAll('.multi-opt').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    showToast('Noted! Lock it in with Cred to earn points 🏆');
+  }
+
+  function openModal() {
+    document.getElementById('modalOverlay').classList.add('open');
+  }
+
+  function openSuggestModal() {
+    document.getElementById('suggestOverlay').classList.add('open');
+  }
+
+  function closeSuggestModal(e) {
+    if(e.target === document.getElementById('suggestOverlay')) {
+      document.getElementById('suggestOverlay').classList.remove('open');
+    }
+  }
+
+  function closeModal(e) {
+    if(e.target === document.getElementById('modalOverlay')) {
+      document.getElementById('modalOverlay').classList.remove('open');
+    }
+  }
+
+  function closeModalBtn() {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+
+  function setStake(val) {
+    document.getElementById('stakeAmount').value = val;
+  }
+
+  function selectCat(btn, cat) {
+    document.querySelectorAll('#suggestOverlay .preset-btn').forEach(b => { b.style.borderColor=''; b.style.color=''; });
+    btn.style.borderColor = 'var(--cyan)';
+    btn.style.color = 'var(--cyan)';
+    selectedCat = cat;
+  }
+
+  function submitSuggestion() {
+    const handle = document.getElementById('suggestHandle').value.trim();
+    const question = document.getElementById('suggestQuestion').value.trim();
+    if(!question) { showToast('Add your question first! 📝', true); return; }
+    
+    document.getElementById('suggestOverlay').classList.remove('open');
+    launchConfetti();
+    showToast(`🎯 Submitted! ${handle ? '@'+handle.replace('@','') : 'Your call'} is in the queue.`);
+
+    // Add as community card
+    const cardId = 'community_' + Date.now();
+    const newCard = `
+      <div class="pred-card" style="border-color:rgba(0,184,212,0.3);">
+        <div class="card-header">
+          <div class="card-category">
+            <span class="cat-tag cat-capacity">${selectedCat}</span>
+            <span style="font-size:10px;color:var(--cyan);font-weight:700;letter-spacing:0.05em;text-transform:uppercase;">👥 Community</span>
+          </div>
+          <div class="card-meta"><span class="deadline">Pending Review</span></div>
+        </div>
+        <div class="card-body">
+          <div class="pred-question">${question}</div>
+          <div class="pred-subtitle">Submitted by ${handle || 'Anonymous'} · pending approval</div>
+          <div style="padding:16px;background:rgba(0,184,212,0.06);border:1px solid rgba(0,184,212,0.2);border-radius:8px;font-size:13px;color:var(--muted);text-align:center;">
+            ⏳ This call is in review. If it makes the cut, it goes live and you get the credit!
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('communityCardsArea').innerHTML += newCard;
+  }
+
+  function confirmCall(direction) {
+    const stake = parseInt(document.getElementById('stakeAmount').value) || 250;
+    if(stake > userCred) { showToast('Not enough Freight Cred! 😅', true); return; }
+    document.getElementById('modalOverlay').classList.remove('open');
+    userCred -= Math.floor(stake * 0.1);
+    document.getElementById('userCred').textContent = userCred.toLocaleString();
+    launchConfetti();
+    showToast(`🎯 ${stake} Cred staked! Call locked in. Good luck!`);
+  }
+
+  function showToast(msg, isError) {
+    const toast = document.getElementById('toast');
+    toast.style.borderColor = isError ? 'var(--red)' : 'var(--green)';
+    document.getElementById('toastMsg').textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+
+  function launchConfetti() {
+    const colors = ['#ff6b35','#00e676','#ffd600','#00b8d4','#ff3d57'];
+    for(let i=0; i<20; i++) {
+      setTimeout(() => {
+        const el = document.createElement('div');
+        el.className = 'confetti-particle';
+        el.style.left = Math.random()*100 + 'vw';
+        el.style.top = '20px';
+        el.style.background = colors[Math.floor(Math.random()*colors.length)];
+        el.style.animationDelay = Math.random()*0.5 + 's';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 2000);
+      }, i*50);
+    }
+  }
+
+  function shareCard() {
+    if(navigator.share) {
+      navigator.share({ title: 'FreightPulse', text: 'I just made a call on FreightPulse. What\'s your prediction?', url: window.location.href });
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+      showToast('Link copied! Share your call 🚛');
+    }
+  }
+
+  function switchTab(el, tab) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    if(tab === 'suggest') { openSuggestModal(); }
+  }
+</script>
+</body>
+</html>
